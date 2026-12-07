@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import SessionControls from './SessionControls'
 
 type AnswerResponse = {
   status: string
@@ -72,7 +73,7 @@ function App() {
   return (
     <main>
       <h1>Document Support Assistant</h1>
-      <a href="/api/session/login/?next=/">Sign in</a>
+      <SessionControls />
 
       <form onSubmit={ask}>
         <label htmlFor="question">Your question</label>

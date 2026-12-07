@@ -8,6 +8,11 @@ from openai import OpenAIError
 
 from support.answers import select_answer
 
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
+
 @api_view(["GET"])
 def health(request):
     return Response({"status": "ok"})
@@ -70,3 +75,14 @@ def ask_question(request):
         })
 
     return Response({"status": "answered", "sources": sources, **answer})
+
+@require_GET
+@never_cache
+def session_status(request):
+    if request.user.is_authenticated:
+        return JsonResponse({
+            "authenticated": True,
+            "csrfToken": get_token(request),
+        })
+
+    return JsonResponse({"authenticated": False})

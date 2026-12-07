@@ -17,10 +17,14 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from support.views import health, ask_question
+from django.contrib.auth.views import LogoutView
+from support.views import session_status
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health, name="health"),
     path("api/ask/", ask_question, name="ask-question"),
+    path("api/session/status/", session_status, name="session-status"),
+    path("api/session/sign-out/", LogoutView.as_view(next_page="/"), name="session-sign-out"),
     path("api/session/", include("rest_framework.urls", namespace="rest_framework")),
 ]
