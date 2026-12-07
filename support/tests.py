@@ -1,7 +1,9 @@
 from support.models import Document
 from support.search import search_documents
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase
 from django.urls import reverse
+from django.contrib.auth import get_user_model
+from rest_framework.test import APITestCase
 
 
 class HealthTests(SimpleTestCase):
@@ -14,7 +16,7 @@ class HealthTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
-class DocumentSearchTests(TestCase):
+class DocumentSearchTests(APITestCase):
     @classmethod
     def setUpTestData(cls):
         Document.objects.create(
@@ -43,3 +45,48 @@ class DocumentSearchTests(TestCase):
             results.values_list("slug", flat=True),
             ["reset-password", "staff-password-reset"],
         )
+
+        def test_anonymous_user_cannot_ask(self):
+        response = self.client.post(
+            reverse("ask-question"), {"question": "password reset"}, format="json"
+        )
+        self.assertIn(response.status_code, (401, 403))
+
+    def test_customer_receives_only_customer_sources(self):
+        customer = get_user_model().objects.create_user(username="customer")
+        self.client.force_authenticate(user=customer)
+
+        response = self.client.post(
+            reverse("ask-question"), {"question": "password reset"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [source["slug"] for source in response.json()["sources"]],
+            ["reset-password"],
+        )
+
+    def test_staff_receives_both_sources(self):
+        staff = get_user_model().objects.create_user(username="staff", is_staff=True)
+        self.client.force_authenticate(user=staff)
+
+        response = self.client.post(
+            reverse("ask-question"), {"question": "password reset"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual(
+            [source["slug"] for source in response.json()["sources"]],
+            ["reset-password", "staff-password-reset"],
+        )
+
+    def test_unmatched_question_returns_no_sources(self):
+        customer = get_user_model().objects.create_user(username="customer")
+        self.client.force_authenticate(user=customer)
+
+        response = self.client.post(
+            reverse("ask-question"), {"question": "shipping insurance"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "no_sources", "sources": []})
