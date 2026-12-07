@@ -147,3 +147,25 @@ class DocumentSearchTests(APITestCase):
             [source["slug"] for source in response.json()["sources"]],
             ["reset-password"],
         )
+
+    @patch("support.search.embed_texts")
+    def test_hybrid_search_excludes_staff_source_for_customer(self, mock_embed):
+        vector = [1.0] + [0.0] * 1535
+        Document.objects.update(embedding=vector)
+        mock_embed.return_value = [vector]
+
+        customer = get_user_model().objects.create_user(username="hybrid-customer")
+        self.client.force_authenticate(user=customer)
+
+        response = self.client.post(
+            reverse("ask-question"),
+            {"question": "regain access to my account", "search_mode": "hybrid"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [source["slug"] for source in response.json()["sources"]],
+            ["reset-password"],
+        )
+        mock_embed.assert_called_once_with(["regain access to my account"])

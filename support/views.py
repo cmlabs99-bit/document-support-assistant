@@ -3,7 +3,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from support.search import search_documents
+from support.search import hybrid_search_documents, search_documents
 from openai import OpenAIError
 
 from support.answers import select_answer
@@ -16,6 +16,10 @@ def health(request):
 class QuestionSerializer(serializers.Serializer):
     question = serializers.CharField(max_length=500)
     generate_answer = serializers.BooleanField(default=False)
+    search_mode = serializers.ChoiceField(
+        choices=("keyword", "hybrid"),
+        default="keyword",
+    )
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
@@ -27,8 +31,19 @@ def ask_question(request):
         serializer.validated_data["question"],
         include_staff=request.user.is_staff,
     )
-    question = serializer.validated_data["question"]
     
+    question = serializer.validated_data["question"]
+    include_staff = request.user.is_staff
+    search_mode = serializer.validated_data["search_mode"]
+
+    try:
+        if search_mode == "hybrid":
+            documents = hybrid_search_documents(question, include_staff=include_staff)
+        else:
+            documents = search_documents(question, include_staff=include_staff)
+    except OpenAIError:
+        return Response({"status": "search_unavailable", "sources": []}, status=503)
+
     sources = [
         {"slug": document.slug, "title": document.title, "excerpt": document.body[:280]}
         for document in documents
