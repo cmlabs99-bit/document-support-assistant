@@ -1,3 +1,5 @@
+from django.http import response
+
 from support.models import Document
 from support.search import search_documents
 from django.test import SimpleTestCase
@@ -46,7 +48,7 @@ class DocumentSearchTests(APITestCase):
             ["reset-password", "staff-password-reset"],
         )
 
-        def test_anonymous_user_cannot_ask(self):
+    def test_anonymous_user_cannot_ask(self):
         response = self.client.post(
             reverse("ask-question"), {"question": "password reset"}, format="json"
         )
