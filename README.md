@@ -1,5 +1,11 @@
 # Document Support Assistant
 
+## Demo video
+
+https://github.com/user-attachments/assets/087f18a0-15f3-4517-8dc9-1f19d58688b4
+
+The demo shows how a user asks a support question and gets an answer with a source citation.
+
 A support Q&A demo built with React, Django REST Framework, and PostgreSQL
 with pgvector. It combines keyword and semantic search to retrieve support
 documents. When it finds enough evidence, it returns an answer with a source.
