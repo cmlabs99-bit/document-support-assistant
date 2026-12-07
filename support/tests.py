@@ -6,7 +6,8 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
-
+from unittest.mock import patch
+from openai import OpenAIError
 
 class HealthTests(SimpleTestCase):
     def test_health_endpoint_returns_ok(self):
@@ -92,3 +93,57 @@ class DocumentSearchTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "no_sources", "sources": []})
+        
+    @patch("support.views.select_answer")
+    def test_generated_answer_uses_only_customer_sources(self, mock_select):
+        customer = get_user_model().objects.create_user(username="customer")
+        self.client.force_authenticate(user=customer)
+        mock_select.return_value = {
+            "answer": "Request a reset link from the sign-in page.",
+            "source_slug": "reset-password",
+        }
+
+        response = self.client.post(
+            reverse("ask-question"),
+            {"question": "password reset", "generate_answer": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "answered")
+        self.assertEqual(response.json()["source_slug"], "reset-password")
+        mock_select.assert_called_once()
+        _, sources = mock_select.call_args.args
+        self.assertEqual([source["slug"] for source in sources], ["reset-password"])
+
+    @patch("support.views.select_answer", return_value=None)
+    def test_unverified_answer_reports_insufficient_evidence(self, mock_select):
+        customer = get_user_model().objects.create_user(username="customer")
+        self.client.force_authenticate(user=customer)
+
+        response = self.client.post(
+            reverse("ask-question"),
+            {"question": "password reset", "generate_answer": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "insufficient_evidence")
+
+    @patch("support.views.select_answer", side_effect=OpenAIError("model unavailable"))
+    def test_model_error_preserves_search_sources(self, mock_select):
+        customer = get_user_model().objects.create_user(username="customer")
+        self.client.force_authenticate(user=customer)
+
+        response = self.client.post(
+            reverse("ask-question"),
+            {"question": "password reset", "generate_answer": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["status"], "answer_unavailable")
+        self.assertEqual(
+            [source["slug"] for source in response.json()["sources"]],
+            ["reset-password"],
+        )
