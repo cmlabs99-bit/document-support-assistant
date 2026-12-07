@@ -27,6 +27,9 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-local-developm
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS = ["http://127.0.0.1:5173"]
+
 ALLOWED_HOSTS = []
 
 
